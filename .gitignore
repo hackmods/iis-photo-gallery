@@ -1,0 +1,10 @@
+# Your photos and generated thumbnails never go in git
+photos/*
+!photos/README.txt
+thumbs/*
+!thumbs/README.txt
+
+# Local test runs
+.iisexpress/
+*.log
+node_modules/

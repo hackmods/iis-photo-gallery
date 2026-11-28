@@ -1,0 +1,18 @@
+name: Idea or request
+description: Suggest something the gallery should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do
+      description: Describe the problem or the job, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+  - type: markdown
+    attributes:
+      value: The gallery stays a static page with no build step and no server code, so ideas that need a database or a server-side app are unlikely to be added.

@@ -12,3 +12,11 @@ node_modules/
 # Test photos made by dev/New-SamplePhotos.ps1
 dev/sample-photos/
 .claude/
+
+# Keys and local secrets never belong here
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key

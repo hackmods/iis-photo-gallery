@@ -1,5 +1,7 @@
 # IIS Photo Gallery
 
+[![CI](https://github.com/hackmods/iis-photo-gallery/actions/workflows/ci.yml/badge.svg)](https://github.com/hackmods/iis-photo-gallery/actions/workflows/ci.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 A drop-in photo gallery for IIS. Point it at a folder of photos and browse them on a computer or phone. Sub-folders become albums. New photos show up as soon as they land in the folder.
 
 ![Desktop](docs/desktop.png)
@@ -21,7 +23,9 @@ It is a plain static page (HTML, CSS, JavaScript) with no server code, no databa
 
 ## Set it up
 
-You need Windows with IIS (any edition, including Windows 10/11 Home).
+You need Windows with IIS (any edition, including Windows 10/11 Home) and Windows PowerShell 5.1 or PowerShell 7 for the scripts. Viewers need a current browser: Chrome, Edge, Firefox or Safari, on a computer or phone.
+
+Download the code with **Code > Download ZIP** (or `git clone`), unzip it, then pick one of the options below. If Windows blocks the scripts because they came from the internet, run `Get-ChildItem -Recurse *.ps1 | Unblock-File` in the folder first.
 
 ### Option 1: one command (recommended)
 
@@ -161,3 +165,13 @@ The page understands the IIS folder list in any regional date format, and also t
 ```
 
 No build step: edit the files and reload. `web.config` makes browsers check for newer page files on every visit, so changes show up right away.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test checklist. Please never attach or commit real photos.
+
+Found a security problem? Report it privately; see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE)

@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JavaScript syntax
+        shell: pwsh
+        run: |
+          $failed = $false
+          # assets/*.js are ES modules; config.js is a classic script.
+          foreach ($f in Get-ChildItem assets\*.js) {
+            Get-Content -Raw $f.FullName | node --input-type=module --check
+            if ($LASTEXITCODE) { Write-Host "::error file=$($f.Name)::syntax error"; $failed = $true }
+          }
+          node --check config.js
+          if ($LASTEXITCODE) { $failed = $true }
+          if ($failed) { exit 1 }
+
+      - name: PowerShell syntax (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem tools\*.ps1, dev\*.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "::error file=$($f.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+
+      - name: PSScriptAnalyzer (errors only)
+        shell: powershell
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $r = Invoke-ScriptAnalyzer -Path tools, dev -Recurse -Severity Error
+          $r | Format-Table -AutoSize
+          if ($r) { exit 1 }
+
+      - name: Config files parse
+        shell: pwsh
+        run: |
+          [xml](Get-Content -Raw web.config) | Out-Null
+          Get-Content -Raw manifest.webmanifest | ConvertFrom-Json | Out-Null
+
+      - name: No photos, videos or keys committed
+        shell: pwsh
+        run: |
+          $media = git ls-files | Where-Object {
+            $_ -match '\.(jpe?g|png|gif|webp|avif|heic|heif|bmp|tiff?|mp4|m4v|mov|webm|ogv|avi|mkv)$' -and
+            $_ -notmatch '^(docs|assets)/'
+          }
+          $keys = git ls-files | Where-Object { $_ -match '\.(pfx|p12|pem|key|env)$|(^|/)\.env' }
+          if ($media) { "::error::Media files outside docs/ and assets/:"; $media; exit 1 }
+          if ($keys) { "::error::Key or secret files committed:"; $keys; exit 1 }
+          $hits = git grep -nIE '(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9]{32,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|xox[abp]-[A-Za-z0-9-]{10,})'
+          if ($hits) { "::error::Possible secret found:"; $hits; exit 1 }

@@ -1,6 +1,6 @@
 # IIS Photo Gallery
 
-[![CI](https://github.com/hackmods/iis-photo-gallery/actions/workflows/ci.yml/badge.svg)](https://github.com/hackmods/iis-photo-gallery/actions/workflows/ci.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 A drop-in photo gallery for IIS. Point it at a folder of photos and browse them on a computer or phone. Sub-folders become albums. New photos show up as soon as they land in the folder.
 

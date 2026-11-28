@@ -1,6 +1,6 @@
 // Gallery page: routing, folder view, album cards, photo grid, options.
 
-import { config, listFolder, crawl, folderPreview, clearCache, clearPreviews, loadManifest, baseName } from './source.js';
+import { config, listFolder, crawl, folderPreview, clearCache, clearPreviews, loadManifest, baseName, parentOf } from './source.js';
 import { Viewer } from './viewer.js';
 import { el, icon, collator, fmtDate, fmtMonth, plural, toast } from './util.js';
 
@@ -120,9 +120,10 @@ async function route() {
     if (state.path != null && state.path !== path) scrollMemory.set(state.path, scrollY);
     if (viewer.isOpen && path !== state.path) viewer.close();
     const ok = await loadFolder(path, key);
-    if (!ok) return;
+    if (!ok) return false;
   }
   applyPhoto(photo);
+  return true;
 }
 
 function applyPhoto(photoPath) {
@@ -141,6 +142,13 @@ function applyPhoto(photoPath) {
     ui.search.value = '';
     render();
     idx = state.view.findIndex((i) => i.path === photoPath);
+  }
+  if (idx < 0 && parentOf(photoPath) !== state.path) {
+    // A link made with "Include photos in subfolders" on, opened by someone who
+    // has it off: show the photo in its own folder instead.
+    history.replaceState(history.state, '', hashFor(parentOf(photoPath), photoPath));
+    route();
+    return;
   }
   if (idx < 0) {
     toast('That photo is not here any more.');
@@ -223,11 +231,22 @@ async function loadFolder(path, key) {
 }
 
 function refresh() {
+  const before = state.data ? new Set(state.data.items.map((i) => i.path)) : null;
   clearCache();
   clearPreviews();
   state.loadedKey = null;
   state.restoreScroll = scrollY;
-  route().then(() => toast('Folder refreshed'));
+  route().then((ok) => {
+    if (!ok) return; // the error page already says what went wrong
+    if (!before) return toast('Folder loaded');
+    const after = state.data.items;
+    const added = after.filter((i) => !before.has(i.path)).length;
+    const removed = before.size - (after.length - added);
+    const bits = [];
+    if (added) bits.push(`${added} new`);
+    if (removed) bits.push(`${removed} removed`);
+    toast(bits.length ? `Folder refreshed: ${bits.join(', ')}` : 'Folder refreshed: nothing new');
+  });
 }
 
 // ---- Rendering ------------------------------------------------------------

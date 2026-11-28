@@ -121,7 +121,8 @@ if ($Uninstall) {
   if (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue) {
     if ($PSCmdlet.ShouldProcess("firewall rule $ruleName", 'Delete')) { Remove-NetFirewallRule -DisplayName $ruleName }
   }
-  Write-Host "Removed. Gallery files in $SitePath and your photos were not touched." -ForegroundColor Green
+  if ($WhatIfPreference) { Write-Host 'Preview only (-WhatIf): nothing was removed.' -ForegroundColor Yellow }
+  else { Write-Host "Removed. Gallery files in $SitePath and your photos were not touched." -ForegroundColor Green }
   return
 }
 
@@ -135,17 +136,29 @@ if ($PhotoFolder -match '^\\\\') {
 
 if (-not $SkipFeatures) {
   Write-Step 'Checking IIS features'
-  if (Get-Command Install-WindowsFeature -ErrorAction SilentlyContinue) {
-    $names = 'Web-Server', 'Web-Static-Content', 'Web-Default-Doc', 'Web-Dir-Browsing', 'Web-Http-Errors', 'Web-Filtering', 'Web-Stat-Compression', 'Web-Mgmt-Console'
-    $missing = @(Get-WindowsFeature -Name $names | Where-Object { -not $_.Installed } | ForEach-Object Name)
-    if ($missing.Count -and $PSCmdlet.ShouldProcess(($missing -join ', '), 'Install Windows Server features')) {
-      Install-WindowsFeature -Name $missing -IncludeManagementTools | Out-Null
-    }
+  if (-not $isAdmin) {
+    Write-Host '    Skipped: reading Windows features needs admin rights (this is a -WhatIf preview).'
   } else {
-    $names = 'IIS-WebServerRole', 'IIS-WebServer', 'IIS-CommonHttpFeatures', 'IIS-StaticContent', 'IIS-DefaultDocument', 'IIS-DirectoryBrowsing', 'IIS-HttpErrors', 'IIS-Security', 'IIS-RequestFiltering', 'IIS-Performance', 'IIS-HttpCompressionStatic', 'IIS-WebServerManagementTools', 'IIS-ManagementConsole'
-    $missing = @($names | Where-Object { (Get-WindowsOptionalFeature -Online -FeatureName $_).State -ne 'Enabled' })
-    if ($missing.Count -and $PSCmdlet.ShouldProcess(($missing -join ', '), 'Enable Windows features')) {
-      Enable-WindowsOptionalFeature -Online -FeatureName $missing -All -NoRestart | Out-Null
+    $serverOs = [bool](Get-Command Install-WindowsFeature -ErrorAction SilentlyContinue)
+    # Reading features is not a change: do not let -WhatIf turn it into noise.
+    $wi = $WhatIfPreference
+    $WhatIfPreference = $false
+    try {
+      if ($serverOs) {
+        $names = 'Web-Server', 'Web-Static-Content', 'Web-Default-Doc', 'Web-Dir-Browsing', 'Web-Http-Errors', 'Web-Filtering', 'Web-Stat-Compression', 'Web-Mgmt-Console'
+        $missing = @(Get-WindowsFeature -Name $names | Where-Object { -not $_.Installed } | ForEach-Object Name)
+      } else {
+        $names = 'IIS-WebServerRole', 'IIS-WebServer', 'IIS-CommonHttpFeatures', 'IIS-StaticContent', 'IIS-DefaultDocument', 'IIS-DirectoryBrowsing', 'IIS-HttpErrors', 'IIS-Security', 'IIS-RequestFiltering', 'IIS-Performance', 'IIS-HttpCompressionStatic', 'IIS-WebServerManagementTools', 'IIS-ManagementConsole'
+        $missing = @($names | Where-Object { (Get-WindowsOptionalFeature -Online -FeatureName $_).State -ne 'Enabled' })
+      }
+    } finally {
+      $WhatIfPreference = $wi
+    }
+    if (-not $missing.Count) {
+      Write-Host '    All needed features are on.'
+    } elseif ($PSCmdlet.ShouldProcess(($missing -join ', '), 'Turn on Windows features')) {
+      if ($serverOs) { Install-WindowsFeature -Name $missing -IncludeManagementTools | Out-Null }
+      else { Enable-WindowsOptionalFeature -Online -FeatureName $missing -All -NoRestart | Out-Null }
     }
   }
 }
@@ -207,7 +220,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Site') {
   }
 } else {
   $appName = "$ParentSite$AppPath"
-  if (-not (Test-AppCmd list site "/name:$ParentSite")) { throw "IIS site '$ParentSite' was not found. Use -ParentSite." }
+  if (-not (Test-AppCmd list site "/name:$ParentSite")) {
+    if ($isAdmin) { throw "IIS site '$ParentSite' was not found. Use -ParentSite." }
+    Write-Host "    Could not check that site '$ParentSite' exists (needs admin rights)."
+  }
   if (Test-AppCmd list app $appName) {
     if ($PSCmdlet.ShouldProcess("app $appName", "Point at $SitePath")) {
       Invoke-AppCmd set vdir "$appName/" "/physicalPath:$SitePath" | Out-Null
@@ -276,14 +292,17 @@ if ($ThumbnailSchedule -ne 'None' -and $PSCmdlet.ShouldProcess($taskName, "Sched
 $path = if ($PSCmdlet.ParameterSetName -eq 'Site') { '/' } else { "$AppPath/" }
 $portPart = if ($PSCmdlet.ParameterSetName -eq 'Site' -and $Port -ne 80) { ":$Port" } else { '' }
 $hostPart = if ($HostName) { $HostName } else { 'localhost' }
+$preview = [bool]$WhatIfPreference
+$WhatIfPreference = $false # only reading from here on
 Write-Host ''
-Write-Host 'Gallery is ready:' -ForegroundColor Green
+if ($preview) { Write-Host 'Preview only (-WhatIf): nothing was changed. The gallery would be at:' -ForegroundColor Yellow }
+else { Write-Host 'Gallery is ready:' -ForegroundColor Green }
 Write-Host "  http://$hostPart$portPart$path"
 if (-not $HostName) {
   $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.PrefixOrigin -ne 'WellKnown' } |
     Select-Object -ExpandProperty IPAddress
   foreach ($ip in $ips) { Write-Host "  http://$ip$portPart$path   (from phones on the same network)" }
-  if (-not $OpenFirewall) { Write-Host '  Phones cannot connect until the port is open: run again with -OpenFirewall.' -ForegroundColor Yellow }
+  if (-not $OpenFirewall -and -not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) { Write-Host '  Phones cannot connect until the port is open: run again with -OpenFirewall.' -ForegroundColor Yellow }
 }
 Write-Host "Settings: $(Join-Path $SitePath 'config.js')"

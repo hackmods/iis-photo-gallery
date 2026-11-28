@@ -8,3 +8,7 @@ thumbs/*
 .iisexpress/
 *.log
 node_modules/
+
+# Test photos made by dev/New-SamplePhotos.ps1
+dev/sample-photos/
+.claude/

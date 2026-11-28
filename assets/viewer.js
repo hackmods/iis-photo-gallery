@@ -5,6 +5,12 @@ import { readExif, exifDate } from './exif.js';
 import { config, extOf } from './source.js';
 import { el, icon, fmtBytes, fmtDate, toast, prefersReducedMotion, finePointer } from './util.js';
 
+// Buttons show their label as a tooltip too, so keep both in step.
+function setLabel(b, text) {
+  b.setAttribute('aria-label', text);
+  b.title = text;
+}
+
 const GAP = 24; // px between slides while swiping
 const MAX_ZOOM = 8;
 const SWIPE_ANIM_MS = 260;
@@ -55,7 +61,7 @@ export class Viewer {
     this.btnZoom = btn('zoomIn', 'Zoom (double-tap)', 'v-only-fine');
     this.btnInfo = btn('info', 'Info (I)');
     this.btnShare = btn('share', 'Share');
-    this.btnDownload = el('a', { class: 'icon-btn', 'aria-label': 'Download', title: 'Download', html: icon('download') });
+    this.btnDownload = el('a', { class: 'icon-btn', 'aria-label': 'Download (D)', title: 'Download (D)', html: icon('download') });
     this.btnFull = btn('fullscreen', 'Full screen (F)');
     if (!navigator.share) this.btnShare.hidden = true;
     if (!document.fullscreenEnabled) this.btnFull.hidden = true;
@@ -68,8 +74,8 @@ export class Viewer {
       this.countEl,
       el('div', { class: 'v-tools' }, this.btnPlay, this.btnZoom, this.btnInfo, this.btnShare, this.btnDownload, this.btnFull)
     );
-    this.prevBtn = el('button', { type: 'button', class: 'v-nav v-prev', 'aria-label': 'Previous (Left arrow)', html: icon('prev') });
-    this.nextBtn = el('button', { type: 'button', class: 'v-nav v-next', 'aria-label': 'Next (Right arrow)', html: icon('next') });
+    this.prevBtn = el('button', { type: 'button', class: 'v-nav v-prev', 'aria-label': 'Previous (Left arrow)', title: 'Previous (Left arrow)', html: icon('prev') });
+    this.nextBtn = el('button', { type: 'button', class: 'v-nav v-next', 'aria-label': 'Next (Right arrow)', title: 'Next (Right arrow)', html: icon('next') });
     this.info = el('aside', { class: 'v-info', 'aria-label': 'Photo details', hidden: true });
     this.progress = el('div', { class: 'v-progress' }, el('i'));
 
@@ -86,7 +92,7 @@ export class Viewer {
     document.addEventListener('fullscreenchange', () => {
       const on = document.fullscreenElement === this.root;
       this.btnFull.innerHTML = icon(on ? 'exitFullscreen' : 'fullscreen');
-      this.btnFull.setAttribute('aria-label', on ? 'Exit full screen (F)' : 'Full screen (F)');
+      setLabel(this.btnFull, on ? 'Exit full screen (F)' : 'Full screen (F)');
     });
 
     const s = this.stage;
@@ -801,7 +807,7 @@ export class Viewer {
     this.playing = true;
     this.root.classList.add('playing');
     this.btnPlay.innerHTML = icon('pause');
-    this.btnPlay.setAttribute('aria-label', 'Pause slideshow (Space)');
+    setLabel(this.btnPlay, 'Pause slideshow (Space)');
     if (this.getShuffle()) {
       this.order = this.items.map((_, i) => i).filter((i) => i !== this.index);
       for (let i = this.order.length - 1; i > 0; i--) {
@@ -821,7 +827,7 @@ export class Viewer {
     this.root.classList.remove('playing');
     this.progress.firstChild.style.animation = 'none';
     this.btnPlay.innerHTML = icon('play');
-    this.btnPlay.setAttribute('aria-label', 'Slideshow (Space)');
+    setLabel(this.btnPlay, 'Slideshow (Space)');
     if (this.wakeLock) this.wakeLock.release().catch(() => {});
     this.wakeLock = null;
   }

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="photo-gallery-app" content="1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111214">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Photos</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="assets/app.css?v=1">
+  <script src="config.js?v=1"></script>
+  <script>
+    // Apply the saved theme before first paint so there is no flash.
+    try {
+      var t = JSON.parse(localStorage.getItem('gallery.prefs') || '{}').theme;
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <script type="module" src="assets/app.js?v=1"></script>
+</head>
+<body>
+  <a class="skip" href="#grid-start">Skip to photos</a>
+
+  <header class="topbar">
+    <a class="brand" href="#/" id="brand" aria-label="Home">
+      <img src="assets/icon.svg" alt="" width="28" height="28">
+      <span id="brand-title">Photos</span>
+    </a>
+    <label class="search">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.92 12.1l4.24 4.24-1.41 1.41-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <input id="search" type="search" placeholder="Search this folder" autocomplete="off" spellcheck="false" aria-label="Search photos and albums">
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+    <div class="actions">
+      <button class="icon-btn" id="btn-play" type="button" title="Slideshow" aria-label="Start slideshow">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.14v13.72L19 12 8 5.14Z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-refresh" type="button" title="Refresh" aria-label="Refresh folder">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.75 6h-2.08A6 6 0 1 0 18 14h2.08A8 8 0 1 1 17.66 6.34L20 4v6h-6l2.24-2.24A6 6 0 0 0 12 6V4Z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-options" type="button" title="View options" aria-label="View options" aria-haspopup="dialog" aria-expanded="false" aria-controls="options">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h10.17a3 3 0 0 1 5.66 0H21v2h-2.17a3 3 0 0 1-5.66 0H3V6Zm13 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM3 16h2.17a3 3 0 0 1 5.66 0H21v2H10.83a3 3 0 0 1-5.66 0H3v-2Zm5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="tip" id="tip" hidden>
+      <p>Tip for whoever runs this server: build thumbnails so the grid loads much faster on phones. Run <code>tools\Build-Thumbnails.ps1</code>.</p>
+      <button class="text-btn" id="tip-close" type="button">Got it</button>
+    </div>
+    <section id="albums-section" class="albums-section" hidden>
+      <h2 class="section-title">Albums</h2>
+      <div class="albums" id="albums"></div>
+    </section>
+    <section id="photos-section" class="photos-section" hidden>
+      <h2 class="section-title" id="photos-title">Photos</h2>
+      <span id="grid-start"></span>
+      <div class="grid" id="grid"></div>
+      <div class="sentinel" id="sentinel" aria-hidden="true"></div>
+    </section>
+    <div class="empty" id="empty" hidden></div>
+  </main>
+
+  <div class="sheet-backdrop" id="options-backdrop" hidden></div>
+  <div class="sheet" id="options" role="dialog" aria-modal="true" aria-labelledby="options-title" hidden>
+    <div class="sheet-head">
+      <h2 id="options-title">View options</h2>
+      <button class="icon-btn" id="options-close" type="button" aria-label="Close options">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg>
+      </button>
+    </div>
+    <fieldset class="opt">
+      <legend>Sort by</legend>
+      <div class="seg wrap" data-pref="sort">
+        <button type="button" data-value="name">Name A–Z</button>
+        <button type="button" data-value="name-desc">Name Z–A</button>
+        <button type="button" data-value="newest">Newest</button>
+        <button type="button" data-value="oldest">Oldest</button>
+        <button type="button" data-value="largest">Largest</button>
+      </div>
+    </fieldset>
+    <fieldset class="opt">
+      <legend>Tile size</legend>
+      <div class="seg" data-pref="size">
+        <button type="button" data-value="s">Small</button>
+        <button type="button" data-value="m">Medium</button>
+        <button type="button" data-value="l">Large</button>
+      </div>
+    </fieldset>
+    <fieldset class="opt">
+      <legend>Theme</legend>
+      <div class="seg" data-pref="theme">
+        <button type="button" data-value="auto">Auto</button>
+        <button type="button" data-value="light">Light</button>
+        <button type="button" data-value="dark">Dark</button>
+      </div>
+    </fieldset>
+    <div class="opt toggles">
+      <label class="toggle"><input type="checkbox" data-pref="recursive"><span>Include photos in subfolders</span></label>
+      <label class="toggle"><input type="checkbox" data-pref="crop"><span>Crop tiles to squares</span></label>
+      <label class="toggle"><input type="checkbox" data-pref="group"><span>Group by month when sorted by date</span></label>
+      <label class="toggle"><input type="checkbox" data-pref="shuffle"><span>Shuffle slideshow</span></label>
+    </div>
+    <p class="opt-note" id="opt-note"></p>
+  </div>
+
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden></div>
+  <noscript><p class="empty">This gallery needs JavaScript turned on.</p></noscript>
+</body>
+</html>
